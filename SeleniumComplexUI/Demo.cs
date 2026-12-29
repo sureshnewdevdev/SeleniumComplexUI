@@ -13,10 +13,12 @@ internal static class Demo
         {
             PollingInterval = TimeSpan.FromMilliseconds(200)
         };
+        // A render can briefly remove a node or invalidate a reference between polls.
         wait.IgnoreExceptionTypes(typeof(NoSuchElementException), typeof(StaleElementReferenceException));
         return wait;
     }
 
+    // Locate the node again on each poll. Visibility and enabled state do not rule out an overlay.
     private static IWebElement Ready(IWebDriver driver, By locator) =>
         NewWait(driver).Until(d =>
         {
@@ -36,9 +38,11 @@ internal static class Demo
             Console.WriteLine($"Expected exception reproduced: {ex.GetType().Name}");
             return;
         }
+        // An issue demonstration also fails if the supposedly broken action succeeds.
         throw new InvalidOperationException($"Expected {typeof(T).Name}, but the operation completed.");
     }
 
+    // Wait for the visible result of the action, allowing the page to update asynchronously.
     private static void AssertText(IWebDriver driver, By locator, string expected)
     {
         NewWait(driver).Until(d => d.FindElement(locator).Text.Trim() == expected);
@@ -52,10 +56,12 @@ internal static class Demo
         driver.FindElement(By.Id("regenerate-id")).Click();
         string newId = driver.FindElement(By.Id("current-id")).Text;
         Console.WriteLine($"Old ID: {oldId}; new ID: {newId}");
+        // Verify that the page actually regenerated the ID before testing the obsolete locator.
         if (oldId == newId) throw new InvalidOperationException("The ID did not change.");
         Expect<NoSuchElementException>(() => driver.FindElement(By.Id(oldId)).Click());
     }
 
+    // Find the same logical action after regeneration using its stable test attribute.
     public static void DynamicIdSolution(IWebDriver driver)
     {
         driver.FindElement(By.Id("regenerate-id")).Click();
@@ -68,10 +74,12 @@ internal static class Demo
     // 2. Delayed load: the requested button is inserted after a simulated API response.
     public static void DelayedLoadIssue(IWebDriver driver)
     {
+        // Hold the response so a fast render cannot accidentally make this lookup succeed.
         driver.FindElement(By.Id("hold-search")).Click();
         Expect<NoSuchElementException>(() => driver.FindElement(By.Id("view-order")).Click());
     }
 
+    // Let the response complete and synchronize the click with the new button.
     public static void DelayedLoadSolution(IWebDriver driver)
     {
         driver.FindElement(By.Id("start-search")).Click();
@@ -85,10 +93,12 @@ internal static class Demo
     {
         IWebElement cached = driver.FindElement(By.Id("select-stock"));
         driver.FindElement(By.Id("refresh-stock")).Click();
+        // Wait for the replacement to finish so the cached reference is guaranteed to be stale.
         AssertText(driver, By.Id("render-version"), "2");
         Expect<StaleElementReferenceException>(() => cached.Click());
     }
 
+    // Cache the lookup rule instead of the DOM node that the refresh will replace.
     public static void StaleSolution(IWebDriver driver)
     {
         By stockLocator = By.Id("select-stock");
@@ -104,12 +114,14 @@ internal static class Demo
     {
         driver.FindElement(By.Id("hold-overlay")).Click();
         Ready(driver, By.Id("processing-overlay"));
+        // The button can still report itself as enabled while the overlay covers it.
         var approve = driver.FindElement(By.Id("approve-doc"));
         Console.WriteLine($"Target displayed={approve.Displayed}, enabled={approve.Enabled}; overlay is visible.");
         // Hold mode is deliberate: the blocker cannot disappear during the failed click.
         Expect<ElementClickInterceptedException>(() => approve.Click());
     }
 
+    // Wait for the blocker to clear before attempting a normal WebDriver click.
     public static void InterceptSolution(IWebDriver driver)
     {
         driver.FindElement(By.Id("timed-overlay")).Click();
@@ -125,10 +137,12 @@ internal static class Demo
     public static void FrameIssue(IWebDriver driver)
     {
         driver.SwitchTo().DefaultContent();
+        // Confirm the frame exists while keeping the search in the parent document.
         Ready(driver, By.Id("outer-frame"));
         Expect<NoSuchElementException>(() => driver.FindElement(By.Id("authorize")).Click());
     }
 
+    // Enter each frame in order because the inner frame belongs to the outer document.
     public static void FrameSolution(IWebDriver driver)
     {
         driver.SwitchTo().DefaultContent();
@@ -150,6 +164,7 @@ internal static class Demo
         Console.WriteLine("Verified: default content restored.");
     }
 
+    // Retry the switch itself because a frame element can appear before its context is available.
     private static void SwitchToFrame(IWebDriver driver, By locator)
     {
         NewWait(driver).Until(d =>

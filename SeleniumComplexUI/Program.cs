@@ -4,10 +4,13 @@ using OpenQA.Selenium.Support.UI;
 
 namespace SeleniumComplexUI;
 
+// Coordinates the command-line lab and reports each stage independently.
 internal static class Program
 {
+    // Returns 0 on success, 1 for failed stages, or 2 for usage or setup errors.
     private static int Main(string[] args)
     {
+        // Show usage without requiring the lab page or a browser.
         if (args.Contains("--help") || args.Contains("-h"))
         {
       
@@ -29,8 +32,10 @@ internal static class Program
             Console.Error.WriteLine($"Lab page not found: {pagePath}");
             return 2;
         }
+        // Use a file URI so Chrome can open local paths containing spaces.
         string url = new Uri(pagePath).AbsoluteUri;
 
+        // Keep the viewport consistent across visible and headless runs.
         var options = new ChromeOptions();
         options.AddArgument("--window-size=1440,1000");
         if (headless) options.AddArgument("--headless=new");
@@ -46,6 +51,7 @@ internal static class Program
         Console.WriteLine($"Page: {url}");
         try
         {
+            // Reuse one browser session and dispose it even if a stage aborts the run.
             using IWebDriver driver = string.IsNullOrWhiteSpace(driverDirectory)
                 ? new ChromeDriver(options)       // Selenium Manager resolves ChromeDriver
                 : new ChromeDriver(driverDirectory, options);
@@ -54,6 +60,7 @@ internal static class Program
             driver.Manage().Timeouts().ImplicitWait = TimeSpan.Zero;
             driver.Manage().Timeouts().PageLoad = TimeSpan.FromSeconds(30);
 
+            // Each scenario number selects a matched pair of actions from Demo.
             Case[] cases =
             {
                 new(1, "Dynamic generated IDs", Demo.DynamicIdIssue, Demo.DynamicIdSolution),
@@ -63,6 +70,7 @@ internal static class Program
                 new(5, "Nested iFrames", Demo.FrameIssue, Demo.FrameSolution)
             };
 
+            // Count stages separately so an issue can pass even when its solution fails.
             int passed = 0, failed = 0;
             foreach (Case item in cases.Where(c => scenario == 0 || c.Number == scenario))
             {
@@ -85,11 +93,13 @@ internal static class Program
         }
     }
 
+    // Send diagnostics to trace listeners separately from the console report.
     private static void WriteTrace(string msg)
     {
         System.Diagnostics.Trace.Write(msg);
     }
 
+    // Run one demonstration and record its outcome without stopping later stages.
     private static void RunStage(IWebDriver driver, string url, Case item, string stage,
         Action<IWebDriver> run, ref int passed, ref int failed)
     {
@@ -108,6 +118,7 @@ internal static class Program
         catch (Exception ex)
         {
             failed++;
+            // Capture the failing page before cleanup. Screenshot errors must preserve the original failure.
             Console.Error.WriteLine($"[FAIL] {stage}: {ex.GetType().Name}: {ex.Message}");
             try
             {
@@ -131,6 +142,7 @@ internal static class Program
         }
     }
 
+    // Start with all scenarios in both modes and reject missing or unsupported option values.
     private static bool TryParse(string[] args, out string mode, out int scenario, out bool headless)
     {
         mode = "both";
@@ -161,8 +173,10 @@ internal static class Program
         return true;
     }
 
+    // The double dash separates dotnet options from arguments passed to the lab.
     private static void Help() => Console.WriteLine(
         "Usage: dotnet run --project SeleniumComplexUI -- [--mode issue|solution|both] [--scenario all|1|2|3|4|5] [--headless]");
 
+    // Keep the menu label and both callbacks together so they share one scenario number.
     private sealed record Case(int Number, string Name, Action<IWebDriver> Issue, Action<IWebDriver> Solution);
 }
