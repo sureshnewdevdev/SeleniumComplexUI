@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlowDesk | Selenium Complex UI Lab</title>
+<style>
+:root{--ink:#172b3b;--muted:#526577;--blue:#145978;--line:#dce6ec;--paper:#fff;--red:#a22d3d;--green:#11704f;--bg:#f0f5f8}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 "Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#102f43;color:white;padding:32px clamp(20px,5vw,65px)}header p{max-width:900px;margin:8px 0;color:#c8e1ef}h1{font-size:clamp(27px,4vw,42px);margin:0}header .brand{font-weight:700;color:#82d8d0;letter-spacing:.06em;font-size:14px}
+nav{background:white;border-bottom:1px solid var(--line);padding:12px clamp(20px,5vw,65px);display:flex;gap:10px;flex-wrap:wrap}nav a{color:var(--blue);text-decoration:none;background:#edf5f8;padding:6px 11px;border-radius:6px;font-size:14px;font-weight:600}main{max-width:1100px;margin:auto;padding:24px 18px 45px}
+section{background:var(--paper);border:1px solid var(--line);border-radius:13px;margin:0 0 24px;padding:24px;box-shadow:0 4px 12px #193c5010;scroll-margin-top:12px}h2{margin:0 0 8px;font-size:24px;line-height:1.25}h3{margin:0 0 8px;font-size:17px}p{margin:6px 0 12px}.lead{color:var(--muted)}.explain{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.issue,.solution{padding:14px;border-radius:8px;border:1px solid}.issue{background:#fff4f4;border-color:#f1c7ce}.solution{background:#effbf5;border-color:#b8e2cc}.issue h3{color:var(--red)}.solution h3{color:var(--green)}code{font-family:Consolas,monospace;background:#e7eef3;border-radius:4px;padding:2px 4px;overflow-wrap:anywhere;font-size:.9em}
+.workspace{border-radius:9px;border:1px solid #bcd2e0;background:#f7fafc;padding:18px}.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}button{font:inherit;font-size:14px;font-weight:650;padding:10px 15px;border-radius:7px;border:1px solid #12506c;background:var(--blue);color:white;cursor:pointer}button.secondary{background:white;color:var(--blue);border-color:#a7c4d3}button:hover{filter:brightness(.95)}button:focus-visible,a:focus-visible{outline:3px solid #db9e24;outline-offset:2px}.status{margin:12px 0 0;border-radius:7px;background:#e4eff5;padding:10px 12px;font-weight:600;min-height:44px}.status.ok{background:#e3f7ec;color:#106347}.status.warn{background:#fff1cf;color:#805300}.tiny{font-size:13px;color:var(--muted)}.action-zone{display:inline-block;position:relative;padding:13px;border:1px dashed #acc4d1;border-radius:8px;min-width:240px;min-height:72px}.overlay{position:absolute;inset:0;background:#183849e8;color:white;display:flex;align-items:center;justify-content:center;border-radius:8px;z-index:5;font-size:14px;font-weight:700;pointer-events:auto}.overlay[hidden]{display:none}.frame{display:block;width:100%;height:235px;border:2px solid #a2c3d8;border-radius:8px;background:white}footer{color:var(--muted);font-size:13px;padding:0 18px 30px;text-align:center}@media(max-width:650px){.explain{grid-template-columns:1fr}section{padding:17px}.workspace{padding:12px}}
+</style>
+</head>
+<body>
+<header><div class="brand">FLOWDESK • TRAINING SANDBOX</div><h1>Complex UI automation lab</h1><p>Five real-world UI failure patterns. Try the interactions manually, then run the C# issue and solution demonstrations. This page uses only local sample data; no backend or internet is needed to display it.</p><button class="secondary" onclick="location.reload()">Reset all exercises</button></header>
+<nav aria-label="Exercises"><a href="#dynamic">1 Dynamic ID</a><a href="#delayed">2 Delayed load</a><a href="#stale">3 Stale element</a><a href="#intercept">4 Click interception</a><a href="#frames">5 Nested iFrames</a></nav>
+<main>
+<section id="dynamic">
+<h2>1. Dynamic element IDs — service request</h2>
+<p class="lead">A request action is rendered with a new identifier after each refresh. The business action is still the same.</p>
+<div class="explain"><div class="issue"><h3>Issue · brittle locator</h3>The old ID no longer exists when the UI regenerates. <code>FindElement(By.Id(oldId))</code> throws <code>NoSuchElementException</code>.</div><div class="solution"><h3>Solution · stable contract</h3>Locate the business action using <code>[data-testid='confirm-request']</code>. This remains unchanged even when the generated ID changes.</div></div>
+<div class="workspace"><h3>Request REQ-1042</h3><div class="controls"><button class="secondary" id="regenerate-id">Regenerate button ID</button><span>Current ID: <code id="current-id"></code></span></div><div id="dynamic-target"></div><div class="status" id="dynamic-status" role="status">Waiting for confirmation.</div><p class="tiny">Try regenerating the ID several times. Inspect the button (F12) and compare ID with data-testid.</p></div>
+</section>
+<section id="delayed">
+<h2>2. Delayed element loading — order lookup</h2>
+<p class="lead">The application simulates a slow API response; the details button does not exist in the DOM until loading completes.</p>
+<div class="explain"><div class="issue"><h3>Issue · premature lookup</h3>Immediately after clicking Search, the next button is absent. With zero implicit wait a direct lookup fails.</div><div class="solution"><h3>Solution · explicit wait</h3>Poll until the expected element exists, is displayed and enabled. Continue as soon as it is ready; no fixed sleep is required.</div></div>
+<div class="workspace"><h3>Order ORD-2058</h3><div class="controls"><button id="start-search">Search orders (4 s)</button><button class="secondary" id="hold-search">Hold response (issue)</button><button class="secondary" id="complete-search">Complete search now</button></div><div id="delayed-target" class="controls"></div><div id="delayed-status" class="status" role="status">Ready to search.</div><p class="tiny">Normal search inserts the button after approximately 4 seconds. Hold response keeps it absent until Complete search now is pressed, for a repeatable issue.</p></div>
+</section>
+<section id="stale">
+<h2>3. Stale element reference — inventory refresh</h2>
+<p class="lead">An inventory row is re-rendered after refresh. It looks the same, but the previous DOM node is detached.</p>
+<div class="explain"><div class="issue"><h3>Issue · cached IWebElement</h3>Finding a button before refresh and clicking that old reference afterward causes <code>StaleElementReferenceException</code>.</div><div class="solution"><h3>Solution · find again</h3>Store the locator instead of a long-lived element reference. Re-locate after the DOM has refreshed.</div></div>
+<div class="workspace"><h3>Stock item SKU-302</h3><div class="controls"><button class="secondary" id="refresh-stock">Refresh inventory row</button><span>Render version: <strong id="render-version">1</strong></span></div><div id="stock-target"></div><div id="stock-status" class="status" role="status">Waiting for stock selection.</div><p class="tiny">Refresh replaces the entire row with a new button of the same ID.</p></div>
+</section>
+<section id="intercept">
+<h2>4. Click interception — document approval</h2>
+<p class="lead">A processing overlay covers the approve button. The underlying button still exists and is enabled, but a real pointer click cannot reach it.</p>
+<div class="explain"><div class="issue"><h3>Issue · another element blocks the click</h3>Clicking while the overlay covers the target causes <code>ElementClickInterceptedException</code>.</div><div class="solution"><h3>Solution · wait for overlay to go away</h3>Wait for the blocker to be absent or invisible, then locate and click the enabled target normally. Do not force a JavaScript click.</div></div>
+<div class="workspace"><h3>Document DOC-408</h3><div class="controls"><button class="secondary" id="hold-overlay">Hold processing (issue)</button><button class="secondary" id="timed-overlay">Start processing (4 s)</button><button class="secondary" id="release-overlay">Complete / release</button></div><div class="action-zone"><button id="approve-doc">Approve document</button><div id="processing-overlay" class="overlay" hidden>Processing… please wait</div></div><div id="approval-status" class="status" role="status">Ready for approval.</div><p class="tiny">Hold processing keeps the overlay visible for a repeatable failure. Timed processing simulates a normal operation that will finish automatically.</p></div>
+</section>
+<section id="frames">
+<h2>5. Nested iFrames — authorization form</h2>
+<p class="lead">A partner authorization widget is inside an iFrame, which itself contains a second iFrame. A document search only sees its current browsing context.</p>
+<div class="explain"><div class="issue"><h3>Issue · wrong frame context</h3>Trying to find the authorization button directly from the parent document returns <code>NoSuchElementException</code>.</div><div class="solution"><h3>Solution · switch contexts</h3>Switch into the outer iFrame, then the inner iFrame. Click and validate inside it, then use <code>SwitchTo().DefaultContent()</code> to return.</div></div>
+<div class="workspace"><h3>Partner authorization</h3><iframe id="outer-frame" class="frame" title="Outer partner frame"></iframe><p class="tiny">This is a local simulated authorization form. No credentials or payment details are required.</p></div>
+</section>
+</main><footer>FlowDesk Selenium practice application • Local training data only</footer>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const setStatus=(id,msg,kind="")=>{const el=$(id);el.textContent=msg;el.className="status"+(kind?" "+kind:"")};
+let idVersion=0;
+function renderDynamic(){
+ const id="confirm_"+Date.now()+"_"+(++idVersion);
+ const button=document.createElement("button");button.id=id;button.dataset.testid="confirm-request";button.textContent="Confirm request";
+ button.onclick=()=>setStatus("dynamic-status","Request REQ-1042 confirmed.","ok");
+ $("dynamic-target").replaceChildren(button);$("current-id").textContent=id;
+ setStatus("dynamic-status","New button generated. Ready to confirm.");
+}
+$("regenerate-id").onclick=renderDynamic;renderDynamic();
+let delayTimer;
+function completeSearch(){
+ clearTimeout(delayTimer);$("delayed-target").replaceChildren();
+ const button=document.createElement("button");button.id="view-order";button.textContent="View order details";
+ button.onclick=()=>setStatus("delayed-status","Order ORD-2058 loaded successfully.","ok");
+ $("delayed-target").append(button);setStatus("delayed-status","Order details are available.");
+}
+function startSearch(timed){
+ clearTimeout(delayTimer);$("delayed-target").replaceChildren();
+ setStatus("delayed-status","Loading order results…","warn");
+ if(timed)delayTimer=setTimeout(completeSearch,4000);
+}
+$("start-search").onclick=()=>startSearch(true);
+$("hold-search").onclick=()=>startSearch(false);
+$("complete-search").onclick=completeSearch;
+let renderVersion=0;
+function renderStock(){
+ const button=document.createElement("button");button.id="select-stock";button.textContent="Select stock item";
+ button.onclick=()=>setStatus("stock-status","SKU-302 selected.","ok");
+ $("stock-target").replaceChildren(button);$("render-version").textContent=String(++renderVersion);
+ setStatus("stock-status","Inventory rendered. Ready for selection.");
+}
+$("refresh-stock").onclick=renderStock;renderStock();
+let overlayTimer;
+function release(){clearTimeout(overlayTimer);$("processing-overlay").hidden=true;setStatus("approval-status","Processing completed. Ready to approve.");}
+function startOverlay(timed){clearTimeout(overlayTimer);$("processing-overlay").hidden=false;setStatus("approval-status","Processing in progress…","warn");if(timed)overlayTimer=setTimeout(release,4000);}
+$("hold-overlay").onclick=()=>startOverlay(false);$("timed-overlay").onclick=()=>startOverlay(true);$("release-overlay").onclick=release;
+$("approve-doc").onclick=()=>{if(!$("processing-overlay").hidden)return;setStatus("approval-status","Document DOC-408 approved.","ok");};
+const escapeAttr=s=>s.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+const inner='<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>body{font:15px Segoe UI,Arial;margin:10px;color:#172b3b}button{border:0;border-radius:6px;padding:9px 13px;background:#145978;color:white;font-weight:bold;cursor:pointer}#frame-status{margin-top:10px;color:#11704f;font-weight:bold}</style></head><body><strong>Inner iFrame · authorization</strong><p><button id="authorize" onclick="document.getElementById(\'frame-status\').textContent=\'Authorization completed.\'">Authorize request</button></p><div id="frame-status" role="status">Awaiting authorization.</div></body></html>';
+$("outer-frame").srcdoc='<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>body{font:15px Segoe UI,Arial;background:#edf5f8;color:#172b3b;margin:11px}iframe{display:block;box-sizing:border-box;width:100%;height:165px;border:1px solid #7ba9c1;border-radius:7px;background:#fff;margin-top:8px}</style></head><body><strong>Outer iFrame · partner widget</strong><iframe id="inner-frame" title="Inner authorization frame" srcdoc="'+escapeAttr(inner)+'"></iframe></body></html>';
+</script>
+</body>
+</html>
